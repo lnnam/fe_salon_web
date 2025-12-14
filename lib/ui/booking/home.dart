@@ -376,34 +376,45 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen>
             Padding(
               padding: const EdgeInsets.only(top: kToolbarHeight),
               child: Center(
-                child: SingleChildScrollView(
-                  child: Container(
-                    color: Colors.white,
-                    // reduce vertical padding to avoid large bottom gap
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0, vertical: 12.0),
-                    constraints: const BoxConstraints(maxWidth: 700),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        _buildProfileSection(context, color),
-                        const SizedBox(height: 32),
-                        _buildBookingsSection(context, color),
-                        const SizedBox(height: 16),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              try {
-                                html.window.open(EULA, '_blank');
-                              } catch (e) {}
-                            },
-                            child: const Text('Privacy Policy'),
-                          ),
+                child: Stack(
+                  children: [
+                    SingleChildScrollView(
+                      child: Container(
+                        color: Colors.white,
+                        // reduce vertical padding to avoid large bottom gap
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0, vertical: 12.0),
+                        constraints: const BoxConstraints(maxWidth: 700),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            _buildProfileSection(context, color),
+                            const SizedBox(height: 32),
+                            _buildBookingsSection(context, color),
+                            const SizedBox(height: 16),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () {
+                                  try {
+                                    html.window.open(EULA, '_blank');
+                                  } catch (e) {}
+                                },
+                                child: const Text('Privacy Policy'),
+                              ),
+                            ),
+                            const SizedBox(height: 100),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    // Fixed New Booking button at bottom-right
+                    Positioned(
+                      bottom: 20,
+                      right: 20,
+                      child: _buildNewBookingButton(context, color),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -640,9 +651,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen>
             ),
           ),
           const SizedBox(height: 16),
-          // Make the bookings list scrollable and the button fixed below
           SizedBox(
-            height: 350, // Adjust height as needed
+            height: 350,
             child: FutureBuilder<List<Booking>>(
               future: _bookingsFuture,
               builder: (context, snapshot) {
@@ -659,7 +669,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen>
                       child: Column(
                         children: [
                           Text(
-                            'Error: \u001b[${snapshot.error}',
+                            'Error: ${snapshot.error}',
                             style: const TextStyle(color: Colors.red),
                           ),
                           const SizedBox(height: 8),
@@ -742,6 +752,45 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen>
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNewBookingButton(BuildContext context, Color color) {
+    return ElevatedButton.icon(
+      onPressed: () {
+        final bookingProvider =
+            Provider.of<BookingProvider>(context, listen: false);
+        bookingProvider.resetBooking();
+        bookingProvider.setEditMode(false);
+        if (_currentCustomer != null) {
+          bookingProvider.setCustomerDetails({
+            'pkey': _currentCustomer!.customerkey,
+            'customerkey': _currentCustomer!.customerkey,
+            'fullname': _currentCustomer!.fullname,
+            'email': _currentCustomer!.email,
+            'phone': _currentCustomer!.phone,
+          });
+        }
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (context) => const ServicePage()),
+        );
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        padding: const EdgeInsets.symmetric(
+            horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      icon: const Icon(Icons.add, color: Colors.white),
+      label: const Text(
+        'Book Now',
+        style: TextStyle(
+            color: Colors.white, fontWeight: FontWeight.w600),
       ),
     );
   }

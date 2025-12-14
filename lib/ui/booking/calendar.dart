@@ -510,7 +510,6 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     final EdgeInsetsGeometry padding = isMobile ? zeroPadding : defaultPadding;
     final EdgeInsetsGeometry margin =
         isMobile ? EdgeInsets.zero : EdgeInsets.zero;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Booking Calendar',

@@ -516,7 +516,7 @@ class _SummaryPageState extends State<SummaryPage> {
                                 ? const CircularProgressIndicator(
                                     color: Colors.white)
                                 : const Text(
-                                    'Request now',
+                                    'Request Booking',
                                     style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
