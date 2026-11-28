@@ -24,9 +24,30 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   List<DateTimeRange> converted = [];
   List<int> disabledDays = [];
   List<DateTime> disabledDates = [];
-  int time_open = 9;
-  int time_close = 18;
+  TimeOfDay timeOpen = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay timeClose = const TimeOfDay(hour: 18, minute: 0);
   int bookingLeadTimeMinutes = 0;
+
+  TimeOfDay _parseTimeOfDay(dynamic rawValue, TimeOfDay fallback) {
+    if (rawValue == null) return fallback;
+
+    final parts = rawValue.toString().trim().split(':');
+    if (parts.isEmpty) return fallback;
+
+    final hour = int.tryParse(parts[0]);
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) : 0;
+
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
+      return fallback;
+    }
+
+    return TimeOfDay(hour: hour, minute: minute);
+  }
 
   int _parseLeadTimeMinutes(dynamic rawValue) {
     if (rawValue == null) return 0;
@@ -54,12 +75,13 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   @override
   void initState() {
     super.initState();
-    print(time_close);
     mockBookingService = BookingService(
         serviceName: 'Mock Service',
         serviceDuration: 15,
-        bookingEnd: DateTime(now.year, now.month, now.day, time_close, 0),
-        bookingStart: DateTime(now.year, now.month, now.day, time_open, 0));
+        bookingEnd: DateTime(
+            now.year, now.month, now.day, timeClose.hour, timeClose.minute),
+        bookingStart: DateTime(
+            now.year, now.month, now.day, timeOpen.hour, timeOpen.minute));
 
     // Fetch booking settings from backend
     _fetchBookingSettings();
@@ -91,32 +113,16 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
             disabledDays = [];
           }
           if (settingsData != null && settingsData['time_open'] != null) {
-            try {
-              // Parse 'hh.mm.ss' format and extract hour
-              final timeOpenStr = settingsData['time_open'].toString();
-              final parts = timeOpenStr.split(':');
-              if (parts.isNotEmpty) {
-                time_open = int.parse(parts[0]);
-              } else {
-                time_open = 9; // default
-              }
-            } catch (e) {
-              time_open = 9; // default
-            }
+            timeOpen = _parseTimeOfDay(
+              settingsData['time_open'],
+              const TimeOfDay(hour: 9, minute: 0),
+            );
           }
           if (settingsData != null && settingsData['time_close'] != null) {
-            try {
-              // Parse 'hh.mm.ss' format and extract hour
-              final timeCloseStr = settingsData['time_close'].toString();
-              final parts = timeCloseStr.split(':');
-              if (parts.isNotEmpty) {
-                time_close = int.parse(parts[0]);
-              } else {
-                time_close = 18; // default
-              }
-            } catch (e) {
-              time_close = 18; // default
-            }
+            timeClose = _parseTimeOfDay(
+              settingsData['time_close'],
+              const TimeOfDay(hour: 18, minute: 0),
+            );
           }
 
           if (settingsData != null) {
@@ -129,8 +135,10 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
           mockBookingService = BookingService(
             serviceName: 'Mock Service',
             serviceDuration: 15,
-            bookingEnd: DateTime(now.year, now.month, now.day, time_close, 0),
-            bookingStart: DateTime(now.year, now.month, now.day, time_open, 0),
+            bookingEnd: DateTime(
+                now.year, now.month, now.day, timeClose.hour, timeClose.minute),
+            bookingStart: DateTime(
+                now.year, now.month, now.day, timeOpen.hour, timeOpen.minute),
           );
           isSettingsLoaded = true;
           disabledDates = [];
