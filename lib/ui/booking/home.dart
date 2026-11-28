@@ -390,6 +390,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen>
                         const SizedBox(height: 32),
                         _buildBookingsSection(context, color),
                         const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () {
+                              try {
+                                html.window.open(EULA, '_blank');
+                              } catch (e) {}
+                            },
+                            child: const Text('Privacy Policy'),
+                          ),
+                        ),
                       ],
                     ),
                   ),

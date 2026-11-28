@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:universal_html/html.dart' as html;
 import 'package:provider/provider.dart';
 import 'package:salonappweb/provider/booking.provider.dart';
 
@@ -418,6 +419,17 @@ class _CustomerLoginPageState extends State<CustomerLoginPage> {
                         ),
                       ),
                     ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        try {
+                          html.window.open(EULA, '_blank');
+                        } catch (e) {}
+                      },
+                      child: const Text('Privacy Policy'),
+                    ),
                   ),
                   const SizedBox(height: 40),
                 ],

@@ -21,4 +21,4 @@ const VOICE = 'voice';
 const VIDEO = 'video';
 const SERVER_KEY =
     'AAAAZz4RcfQ:APA91bEljtQ-DRJv3ZIXNR__lrY3m9puCSx9GeHs619bqhVDSwzo1tnXSZEYU0eMN1WNOvoeTx6Mkc_vSEaoJ65HCf_1BKXnGHQA9dwF3II4rH9I3YvUkWYCW2ocyGWqLS-pUYIr_ux-';
-const EULA = 'https://www.instamobile.io/eula-salonapp/';
+const EULA = 'https://www.greatyarmouthnails.com/policy.html';
