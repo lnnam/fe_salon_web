@@ -244,14 +244,20 @@ class MyHttp {
     }
   }
 
-  Future<bool> deleteBooking(int bookingId) async {
+  /// Delete a booking as the salon owner.
+  /// Returns 'ok', 'session_expired' (401/403 — owner token invalid or
+  /// expired, sign in again), 'not_found' (404 — booking already gone) or
+  /// 'failed' (anything else, including network errors). Callers must show
+  /// a different message for 'session_expired' instead of the generic
+  /// "Failed to cancel booking" text, so the owner knows to sign in again.
+  Future<String> deleteBooking(int bookingId) async {
     try {
       // Get current user and token
       final User currentUser = await getCurrentUser();
       final String token = currentUser.token;
 
       final response = await http.delete(
-        Uri.parse('${AppConfig.api_url_booking_del}/$bookingId'),
+        Uri.parse('${AppConfig.api_url_booking_del_owner}/$bookingId'),
         headers: <String, String>{
           'Authorization': 'Bearer $token', // <-- Add token here
           'Content-Type': 'application/json; charset=UTF-8',
@@ -260,12 +266,17 @@ class MyHttp {
 
       if (response.statusCode == 200 || response.statusCode == 204) {
         // Successfully deleted
-        return true;
+        return 'ok';
+      } else if (response.statusCode == 401 ||
+          response.statusCode == 403) {
+        return 'session_expired';
+      } else if (response.statusCode == 404) {
+        return 'not_found';
       } else {
-        return false;
+        return 'failed';
       }
     } catch (e) {
-      return false;
+      return 'failed';
     }
   }
 
