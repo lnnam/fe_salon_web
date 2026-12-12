@@ -27,6 +27,16 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   TimeOfDay timeOpen = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay timeClose = const TimeOfDay(hour: 18, minute: 0);
   int bookingLeadTimeMinutes = 0;
+  // Staff count used in the "all N staff are busy" message (Issue 4).
+  // Read from settings (num_staff_for_autobooking) when they load.
+  int _numStaffForAutoBooking = 3;
+
+  // Issue 4: explanation shown above the time grid for the selected day.
+  // The booking_calendar package gives no tap callback for booked (red)
+  // slots, so the reason is shown here instead of only a red slot and a
+  // disabled BOOK button. Built from the availability API's per-slot
+  // `reason` field (fully_booked / staff_busy / too_soon).
+  String _blockedNote = '';
 
   TimeOfDay _parseTimeOfDay(dynamic rawValue, TimeOfDay fallback) {
     if (rawValue == null) return fallback;
@@ -129,6 +139,15 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
             bookingLeadTimeMinutes =
                 _parseLeadTimeMinutes(settingsData['booking_lead_time']);
             print('booking_lead_time (minutes): $bookingLeadTimeMinutes');
+          }
+
+          if (settingsData != null &&
+              settingsData['num_staff_for_autobooking'] != null) {
+            final parsedCount = int.tryParse(
+                settingsData['num_staff_for_autobooking'].toString());
+            if (parsedCount != null && parsedCount > 0) {
+              _numStaffForAutoBooking = parsedCount;
+            }
           }
 
           // Update mockBookingService with new time_open and time_close
@@ -350,6 +369,11 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     final now = DateTime.now();
     final earliestBookable = now.add(Duration(minutes: bookingLeadTimeMinutes));
 
+    // Issue 4: collect the reason for each blocked slot so the customer
+    // can see WHY it is unavailable, not just a red slot.
+    final Map<String, List<String>> blockedByReason = {};
+    final int staffCount = _numStaffForAutoBooking;
+
     if (response is List) {
       for (final slot in response) {
         if (slot is Map) {
@@ -369,8 +393,88 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
             busySlots.add(DateTimeRange(start: slotStart, end: slotEnd));
             // print( 'Busy/grey slot: ${slotStart.toIso8601String()} - ${slotEnd.toIso8601String()}');
           }
+
+          // Keep the API reason for the explanation line above the grid.
+          // Slots past closing (17:30/17:45) need no explanation.
+          if (slot['available'] == false) {
+            final reason = slot['reason']?.toString() ?? 'unavailable';
+            if (reason != 'past_closing') {
+              final label =
+                  '${timeParts[0]}:${timeParts[1]}';
+              blockedByReason.putIfAbsent(reason, () => []).add(label);
+            }
+          }
         }
       }
+    }
+
+    // Safety net: the grid now runs up to timeClose itself, but the
+    // availability API only returns slots up to 17:45. A grid slot the
+    // API never returns (e.g. 18:00 when time_close is 18:00) must not
+    // show as free — mark every grid slot after the last API slot busy.
+    if (response is List && response.isNotEmpty) {
+      DateTime? lastApiSlot;
+      for (final slot in response) {
+        if (slot is Map && slot['slot_time'] is String) {
+          final timeParts = (slot['slot_time'] as String).split(':');
+          final t = DateTime(
+            start.year,
+            start.month,
+            start.day,
+            int.parse(timeParts[0]),
+            int.parse(timeParts[1]),
+          );
+          if (lastApiSlot == null || t.isAfter(lastApiSlot)) {
+            lastApiSlot = t;
+          }
+        }
+      }
+      if (lastApiSlot != null) {
+        var t = lastApiSlot.add(const Duration(minutes: 15));
+        final dayClose = DateTime(
+          start.year,
+          start.month,
+          start.day,
+          timeClose.hour,
+          timeClose.minute,
+        );
+        while (!t.isAfter(dayClose)) {
+          busySlots.add(DateTimeRange(
+              start: t, end: t.add(const Duration(minutes: 15))));
+          t = t.add(const Duration(minutes: 15));
+        }
+      }
+    }
+
+    // Build the one-line explanation for the selected day.
+    final staffName =
+        bookingProvider.bookingDetails['staffname']?.toString() ??
+            "This staff member";
+    final List<String> noteParts = [];
+    final fullyBooked = blockedByReason['fully_booked'] ?? [];
+    if (fullyBooked.isNotEmpty) {
+      noteParts.add(
+          'Fully booked at ${fullyBooked.join(', ')} — all $staffCount staff are busy at those times.');
+    }
+    final staffBusy = blockedByReason['staff_busy'] ?? [];
+    if (staffBusy.isNotEmpty) {
+      noteParts.add(
+          '$staffName is already booked at ${staffBusy.join(', ')}.');
+    }
+    if (blockedByReason.containsKey('too_soon')) {
+      noteParts.add(
+          'Earlier times today need $bookingLeadTimeMinutes minutes’ notice.');
+    }
+    final otherBlocked = blockedByReason['unavailable'] ?? [];
+    if (otherBlocked.isNotEmpty) {
+      noteParts.add(
+          'Not available at ${otherBlocked.join(', ')}.');
+    }
+    final String newNote = noteParts.join(' ');
+    if (mounted && newNote != _blockedNote) {
+      setState(() {
+        _blockedNote = newNote;
+      });
     }
 
     yield busySlots;
@@ -437,7 +541,24 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
                             height: 700,
                             child: BookingCalendar(
                               bookingService: mockBookingService,
-                              bookingExplanation: const SizedBox.shrink(),
+                              // Issue 4: explain blocked slots above the
+                              // grid. The package shows booked slots only
+                              // as red, with no tap callback, so the reason
+                              // for the selected day is shown here.
+                              bookingExplanation: _blockedNote.isEmpty
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(
+                                          bottom: 8.0),
+                                      child: Text(
+                                        _blockedNote,
+                                        style: const TextStyle(
+                                          color: Colors.red,
+                                          fontSize: 13,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
                               bookingGridCrossAxisCount: crossAxisCount,
                               bookingGridChildAspectRatio: compact ? 1.2 : 1.5,
                               availableSlotTextStyle: compact

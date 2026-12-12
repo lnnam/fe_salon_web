@@ -44,7 +44,13 @@ dependencies:
   shared_preferences: ^2.2.3
   intl: ^0.19.0
   universal_html: ^2.2.4
-  booking_calendar: ^1.1.10
+  # Vendored locally (packages/booking_calendar) — the published 1.1.10
+  # drops the closing time as a start: its slot count used
+  # duration.inHours, so a 17:15 close produced a grid ending at 16:45.
+  # The vendored copy counts in minutes and includes the closing time
+  # itself as a start. See packages/booking_calendar/PATCHED.md.
+  booking_calendar:
+    path: packages/booking_calendar
   url_launcher: ^6.2.0
 
 dependency_overrides:

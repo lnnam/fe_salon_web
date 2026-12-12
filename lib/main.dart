@@ -9,6 +9,7 @@ import 'package:salonappweb/config/app_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salonappweb/ui/pos/home.dart';
 import 'package:salonappweb/ui/booking/home.dart';
+import 'package:salonappweb/ui/expenses.dart';
 import 'package:flutter/rendering.dart';
 import 'package:salonappweb/provider/booking.provider.dart';
 import 'package:provider/provider.dart';
@@ -144,6 +145,7 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
         '/dashboard': (context) => const AuthChecker(),
         '/booking': (context) => const CustomerHomeScreen(),
         '/pos': (context) => const SaleScreen(),
+        '/expenses': (context) => const ExpensesScreen(),
       },
     );
   }

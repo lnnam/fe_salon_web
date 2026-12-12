@@ -219,29 +219,41 @@ class _SummaryPageState extends State<SummaryPage> {
         isLoading = true;
       });
 
-      bool success = true;
+      // deleteBooking returns 'ok', 'session_expired', 'not_found' or
+      // 'failed' — show a specific message instead of one generic error.
+      String deleteResult = 'failed';
       // Only call API if this is an old booking (already saved)
       if (widget.booking != null) {
         // Use the booking's primary key or ID as required by your API
-        success = await apiManager.deleteBooking(widget.booking!.pkey);
+        deleteResult = await apiManager.deleteBooking(widget.booking!.pkey);
       }
 
       setState(() {
         isLoading = false;
       });
 
-      if (success) {
+      if (deleteResult == 'ok') {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
           (route) => false,
         );
       } else {
+        final String errorMessage;
+        if (deleteResult == 'session_expired') {
+          errorMessage =
+              'Your session has expired. Please sign in again, then try to cancel the booking.';
+        } else if (deleteResult == 'not_found') {
+          errorMessage =
+              'This booking no longer exists. It may already have been cancelled.';
+        } else {
+          errorMessage = 'Failed to cancel booking. Please try again.';
+        }
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Error'),
-            content: const Text('Failed to cancel booking. Please try again.'),
+            content: Text(errorMessage),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
