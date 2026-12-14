@@ -2,6 +2,17 @@
 
 A new Flutter project.
 
+## Local backend
+
+Start the backend on port 8081, then run the web app with:
+
+```sh
+flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://localhost:8081
+```
+
+Without `API_URL`, the app uses the production API. The backend's database
+configuration is separate; verify which database it uses before changing data.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

@@ -27,6 +27,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   TimeOfDay timeOpen = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay timeClose = const TimeOfDay(hour: 18, minute: 0);
   int bookingLeadTimeMinutes = 0;
+  String _bookingMessage = '';
   // Staff count used in the "all N staff are busy" message (Issue 4).
   // Read from settings (num_staff_for_autobooking) when they load.
   int _numStaffForAutoBooking = 3;
@@ -82,6 +83,15 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     return asInt < 0 ? 0 : asInt;
   }
 
+  bool _isBookingMessageEnabled(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      return ['1', 'true', 'yes', 'on'].contains(value.trim().toLowerCase());
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +110,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   Future<void> _fetchBookingSettings() async {
     try {
       final response = await apiManager.fetchBookingSettings();
+      if (!mounted) return;
 
       if (response != null) {
         // Extract settings from nested structure
@@ -114,6 +125,12 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
         }
 
         setState(() {
+          final message = settingsData?['booking_infor'];
+          _bookingMessage = _isBookingMessageEnabled(
+                      settingsData?['booking_infor_enabled']) &&
+                  message is String
+              ? message.trim()
+              : '';
           // Check if sundayoff is true, then disable Sunday (7)
           if (settingsData != null &&
               (settingsData['sundayoff'] == true ||
@@ -181,6 +198,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       // Default to disabled if error
       setState(() {
         disabledDays = [7];
@@ -399,8 +417,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
           if (slot['available'] == false) {
             final reason = slot['reason']?.toString() ?? 'unavailable';
             if (reason != 'past_closing') {
-              final label =
-                  '${timeParts[0]}:${timeParts[1]}';
+              final label = '${timeParts[0]}:${timeParts[1]}';
               blockedByReason.putIfAbsent(reason, () => []).add(label);
             }
           }
@@ -439,17 +456,16 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
           timeClose.minute,
         );
         while (!t.isAfter(dayClose)) {
-          busySlots.add(DateTimeRange(
-              start: t, end: t.add(const Duration(minutes: 15))));
+          busySlots.add(
+              DateTimeRange(start: t, end: t.add(const Duration(minutes: 15))));
           t = t.add(const Duration(minutes: 15));
         }
       }
     }
 
     // Build the one-line explanation for the selected day.
-    final staffName =
-        bookingProvider.bookingDetails['staffname']?.toString() ??
-            "This staff member";
+    final staffName = bookingProvider.bookingDetails['staffname']?.toString() ??
+        "This staff member";
     final List<String> noteParts = [];
     final fullyBooked = blockedByReason['fully_booked'] ?? [];
     if (fullyBooked.isNotEmpty) {
@@ -458,8 +474,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     }
     final staffBusy = blockedByReason['staff_busy'] ?? [];
     if (staffBusy.isNotEmpty) {
-      noteParts.add(
-          '$staffName is already booked at ${staffBusy.join(', ')}.');
+      noteParts.add('$staffName is already booked at ${staffBusy.join(', ')}.');
     }
     if (blockedByReason.containsKey('too_soon')) {
       noteParts.add(
@@ -467,8 +482,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     }
     final otherBlocked = blockedByReason['unavailable'] ?? [];
     if (otherBlocked.isNotEmpty) {
-      noteParts.add(
-          'Not available at ${otherBlocked.join(', ')}.');
+      noteParts.add('Not available at ${otherBlocked.join(', ')}.');
     }
     final String newNote = noteParts.join(' ');
     if (mounted && newNote != _blockedNote) {
@@ -538,100 +552,132 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
                           final bool compact = crossAxisCount >= 4;
                           return SizedBox(
                             height: 700,
-                            child: BookingCalendar(
-                              bookingService: mockBookingService,
-                              // Issue 4: explain blocked slots above the
-                              // grid. The package shows booked slots only
-                              // as red, with no tap callback, so the reason
-                              // for the selected day is shown here.
-                              bookingExplanation: _blockedNote.isEmpty
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsets.only(
-                                          bottom: 8.0),
-                                      child: Text(
-                                        _blockedNote,
-                                        style: const TextStyle(
-                                          color: Colors.red,
-                                          fontSize: 13,
-                                        ),
-                                        textAlign: TextAlign.center,
+                            child: Column(
+                              children: [
+                                if (_bookingMessage.isNotEmpty)
+                                  Container(
+                                    width: double.infinity,
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.amber.shade50,
+                                      border: Border.all(
+                                          color: Colors.amber.shade300),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxHeight: 120),
+                                      child: SingleChildScrollView(
+                                        child: Text(_bookingMessage),
                                       ),
                                     ),
-                              bookingGridCrossAxisCount: crossAxisCount,
-                              bookingGridChildAspectRatio: compact ? 1.2 : 1.5,
-                              availableSlotTextStyle: compact
-                                  ? const TextStyle(fontSize: 12, height: 1)
-                                  : const TextStyle(fontSize: 14),
-                              selectedSlotTextStyle: compact
-                                  ? const TextStyle(fontSize: 12, height: 1)
-                                  : const TextStyle(fontSize: 14),
-                              bookedSlotTextStyle: compact
-                                  ? const TextStyle(fontSize: 12, height: 1)
-                                  : const TextStyle(fontSize: 14),
-                              convertStreamResultToDateTimeRanges: (
-                                      {required dynamic streamResult}) =>
-                                  streamResult as List<DateTimeRange>,
-                              getBookingStream: (
-                                      {required DateTime start,
-                                      required DateTime end}) =>
-                                  getBookingStreamFromServer(
-                                      start: start, end: end),
-                              uploadBooking: uploadBookingMock,
-                              pauseSlots: generatePauseSlots(),
-                              pauseSlotText: 'Disabled',
-                              hideBreakTime: false,
-                              loadingWidget: const Text('Fetching data...'),
-                              uploadingWidget: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: color.withOpacity(0.95),
-                                    borderRadius: BorderRadius.circular(12),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.2),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                  Colors.white),
+                                Expanded(
+                                  child: BookingCalendar(
+                                    bookingService: mockBookingService,
+                                    // Issue 4: explain blocked slots above the
+                                    // grid. The package shows booked slots only
+                                    // as red, with no tap callback, so the reason
+                                    // for the selected day is shown here.
+                                    bookingExplanation: _blockedNote.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 8.0),
+                                            child: Text(
+                                              _blockedNote,
+                                              style: const TextStyle(
+                                                color: Colors.red,
+                                                fontSize: 13,
+                                              ),
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ),
+                                    bookingGridCrossAxisCount: crossAxisCount,
+                                    bookingGridChildAspectRatio:
+                                        compact ? 1.2 : 1.5,
+                                    availableSlotTextStyle: compact
+                                        ? const TextStyle(
+                                            fontSize: 12, height: 1)
+                                        : const TextStyle(fontSize: 14),
+                                    selectedSlotTextStyle: compact
+                                        ? const TextStyle(
+                                            fontSize: 12, height: 1)
+                                        : const TextStyle(fontSize: 14),
+                                    bookedSlotTextStyle: compact
+                                        ? const TextStyle(
+                                            fontSize: 12, height: 1)
+                                        : const TextStyle(fontSize: 14),
+                                    convertStreamResultToDateTimeRanges: (
+                                            {required dynamic streamResult}) =>
+                                        streamResult as List<DateTimeRange>,
+                                    getBookingStream: (
+                                            {required DateTime start,
+                                            required DateTime end}) =>
+                                        getBookingStreamFromServer(
+                                            start: start, end: end),
+                                    uploadBooking: uploadBookingMock,
+                                    pauseSlots: generatePauseSlots(),
+                                    pauseSlotText: 'Disabled',
+                                    hideBreakTime: false,
+                                    loadingWidget:
+                                        const Text('Fetching data...'),
+                                    uploadingWidget: Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 16, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: color.withOpacity(0.95),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color:
+                                                  Colors.black.withOpacity(0.2),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.2,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                        Color>(Colors.white),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            const Text(
+                                              'Booking…',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
-                                      const Text(
-                                        'Booking…',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    ),
+                                    locale: 'en_GB',
+                                    startingDayOfWeek: StartingDayOfWeek.monday,
+                                    wholeDayIsBookedWidget: const Text(
+                                      'No time slot available, try to change different staff or day',
+                                      style: TextStyle(
+                                        color: Colors.red,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              locale: 'en_GB',
-                              startingDayOfWeek: StartingDayOfWeek.monday,
-                              wholeDayIsBookedWidget: const Text(
-                                'No time slot available, try to change different staff or day',
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              ],
                             ),
                           );
                         }),
