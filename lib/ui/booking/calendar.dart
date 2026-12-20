@@ -28,15 +28,12 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
   TimeOfDay timeClose = const TimeOfDay(hour: 18, minute: 0);
   int bookingLeadTimeMinutes = 0;
   String _bookingMessage = '';
-  // Staff count used in the "all N staff are busy" message (Issue 4).
-  // Read from settings (num_staff_for_autobooking) when they load.
-  int _numStaffForAutoBooking = 3;
 
   // Issue 4: explanation shown above the time grid for the selected day.
   // The booking_calendar package gives no tap callback for booked (red)
   // slots, so the reason is shown here instead of only a red slot and a
   // disabled BOOK button. Built from the availability API's per-slot
-  // `reason` field (fully_booked / staff_busy / too_soon).
+  // `reason` field (staff_busy / too_soon).
   String _blockedNote = '';
 
   TimeOfDay _parseTimeOfDay(dynamic rawValue, TimeOfDay fallback) {
@@ -156,15 +153,6 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
             bookingLeadTimeMinutes =
                 _parseLeadTimeMinutes(settingsData['booking_lead_time']);
             print('booking_lead_time (minutes): $bookingLeadTimeMinutes');
-          }
-
-          if (settingsData != null &&
-              settingsData['num_staff_for_autobooking'] != null) {
-            final parsedCount = int.tryParse(
-                settingsData['num_staff_for_autobooking'].toString());
-            if (parsedCount != null && parsedCount > 0) {
-              _numStaffForAutoBooking = parsedCount;
-            }
           }
 
           // Update mockBookingService with new time_open and time_close
@@ -390,7 +378,6 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     // Issue 4: collect the reason for each blocked slot so the customer
     // can see WHY it is unavailable, not just a red slot.
     final Map<String, List<String>> blockedByReason = {};
-    final int staffCount = _numStaffForAutoBooking;
 
     if (response is List) {
       for (final slot in response) {
@@ -413,10 +400,10 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
           }
 
           // Keep the API reason for the explanation line above the grid.
-          // Slots past closing (17:30/17:45) need no explanation.
+          // Fully booked and past-closing slots need no explanation.
           if (slot['available'] == false) {
             final reason = slot['reason']?.toString() ?? 'unavailable';
-            if (reason != 'past_closing') {
+            if (reason != 'past_closing' && reason != 'fully_booked') {
               final label = '${timeParts[0]}:${timeParts[1]}';
               blockedByReason.putIfAbsent(reason, () => []).add(label);
             }
@@ -467,11 +454,6 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
     final staffName = bookingProvider.bookingDetails['staffname']?.toString() ??
         "This staff member";
     final List<String> noteParts = [];
-    final fullyBooked = blockedByReason['fully_booked'] ?? [];
-    if (fullyBooked.isNotEmpty) {
-      noteParts.add(
-          'Fully booked at ${fullyBooked.join(', ')} — all $staffCount staff are busy at those times.');
-    }
     final staffBusy = blockedByReason['staff_busy'] ?? [];
     if (staffBusy.isNotEmpty) {
       noteParts.add('$staffName is already booked at ${staffBusy.join(', ')}.');
@@ -595,8 +577,7 @@ class _BookingCalendarPageState extends State<BookingCalendarPage> {
                                             ),
                                           ),
                                     bookingGridCrossAxisCount: crossAxisCount,
-                                    bookingGridChildAspectRatio:
-                                        compact ? 1.2 : 1.5,
+                                    bookingGridMainAxisExtent: 72,
                                     availableSlotTextStyle: compact
                                         ? const TextStyle(
                                             fontSize: 12, height: 1)

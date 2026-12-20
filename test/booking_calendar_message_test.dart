@@ -1,3 +1,5 @@
+import 'package:booking_calendar/booking_calendar.dart';
+import 'package:booking_calendar/src/components/booking_slot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -8,9 +10,10 @@ import 'package:salonappweb/provider/booking.provider.dart';
 import 'package:salonappweb/ui/booking/calendar.dart';
 
 class _SettingsApi extends MyHttp {
-  _SettingsApi(this.settings);
+  _SettingsApi(this.settings, this.slots);
 
   final Map<String, dynamic> settings;
+  final List<Map<String, dynamic>> slots;
 
   @override
   Future<Map<String, dynamic>?> fetchBookingSettings() async => {
@@ -23,7 +26,7 @@ class _SettingsApi extends MyHttp {
     String staffKey = 'any',
     int serviceKey = 0,
   }) async =>
-      [];
+      slots;
 }
 
 void main() {
@@ -36,9 +39,9 @@ void main() {
     apiManager = originalApi;
   });
 
-  Future<void> showCalendar(
-      WidgetTester tester, Map<String, dynamic> settings) async {
-    apiManager = _SettingsApi(settings);
+  Future<void> showCalendar(WidgetTester tester, Map<String, dynamic> settings,
+      {List<Map<String, dynamic>> slots = const []}) async {
+    apiManager = _SettingsApi(settings, slots);
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => BookingProvider(),
@@ -88,5 +91,60 @@ void main() {
     });
     expect(find.text(message), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hides fully booked message without making slots available',
+      (tester) async {
+    await showCalendar(tester, {}, slots: [
+      {'slot_time': '09:00', 'available': false, 'reason': 'fully_booked'},
+      {'slot_time': '09:15', 'available': false, 'reason': 'staff_busy'},
+      {'slot_time': '09:30', 'available': true},
+    ]);
+
+    expect(find.textContaining('Fully booked at'), findsNothing);
+    expect(find.textContaining('is already booked at 09:15'), findsOneWidget);
+
+    final calendar = tester.widget<BookingCalendar>(find.byType(BookingCalendar));
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final start = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+    final busySlots = await calendar.getBookingStream(
+      start: start,
+      end: start.add(const Duration(days: 1)),
+    )!.first as List<DateTimeRange>;
+    expect(
+      busySlots,
+      contains(DateTimeRange(
+        start: start.add(const Duration(hours: 9)),
+        end: start.add(const Duration(hours: 9, minutes: 15)),
+      )),
+    );
+    expect(
+      busySlots,
+      isNot(contains(DateTimeRange(
+        start: start.add(const Duration(hours: 9, minutes: 30)),
+        end: start.add(const Duration(hours: 9, minutes: 45)),
+      ))),
+    );
+  });
+
+  testWidgets('time slots stay compact on phone and desktop', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final width in [375.0, 768.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await showCalendar(tester, {});
+
+      final slots = find.byType(BookingSlot);
+      expect(slots, findsWidgets);
+      expect(tester.getSize(slots.first).height, 72);
+      expect(tester.getTopLeft(slots.at(0)).dy,
+          tester.getTopLeft(slots.at(3)).dy);
+      expect(tester.getTopLeft(slots.at(4)).dy -
+          tester.getTopLeft(slots.at(0)).dy, 72);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 }

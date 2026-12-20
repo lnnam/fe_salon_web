@@ -16,6 +16,7 @@ class BookingCalendar extends StatelessWidget {
       this.bookingExplanation,
       this.bookingGridCrossAxisCount,
       this.bookingGridChildAspectRatio,
+      this.bookingGridMainAxisExtent,
       this.formatDateTime,
       this.bookingButtonText,
       this.bookingButtonColor,
@@ -83,6 +84,9 @@ class BookingCalendar extends StatelessWidget {
 
   ///For the Booking Calendar Grid System, the aspect ratio of the elements in the [GridView]
   final double? bookingGridChildAspectRatio;
+
+  ///The height of each grid item; overrides [bookingGridChildAspectRatio].
+  final double? bookingGridMainAxisExtent;
 
   ///The elements in the [GridView] will be [DateTime] texts
   ///and you can format with the help of this parameter
@@ -159,6 +163,7 @@ class BookingCalendar extends StatelessWidget {
         bookingButtonText: bookingButtonText,
         bookingExplanation: bookingExplanation,
         bookingGridChildAspectRatio: bookingGridChildAspectRatio,
+        bookingGridMainAxisExtent: bookingGridMainAxisExtent,
         bookingGridCrossAxisCount: bookingGridCrossAxisCount,
         formatDateTime: formatDateTime,
         convertStreamResultToDateTimeRanges:

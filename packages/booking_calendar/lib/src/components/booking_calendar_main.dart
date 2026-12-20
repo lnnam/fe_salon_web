@@ -23,6 +23,7 @@ class BookingCalendarMain extends StatefulWidget {
     this.bookingExplanation,
     this.bookingGridCrossAxisCount,
     this.bookingGridChildAspectRatio,
+    this.bookingGridMainAxisExtent,
     this.formatDateTime,
     this.bookingButtonText,
     this.bookingButtonColor,
@@ -61,6 +62,7 @@ class BookingCalendarMain extends StatefulWidget {
   final Widget? bookingExplanation;
   final int? bookingGridCrossAxisCount;
   final double? bookingGridChildAspectRatio;
+  final double? bookingGridMainAxisExtent;
   final String Function(DateTime dt)? formatDateTime;
   final String? bookingButtonText;
   final Color? bookingButtonColor;
@@ -328,6 +330,8 @@ class _BookingCalendarMainState extends State<BookingCalendarMain> {
                                       widget.bookingGridCrossAxisCount ?? 3,
                                   childAspectRatio:
                                       widget.bookingGridChildAspectRatio ?? 1.5,
+                                  mainAxisExtent:
+                                      widget.bookingGridMainAxisExtent,
                                 ),
                               ),
                       );
